@@ -1,12 +1,39 @@
-# Causal Impact of Delivery Delay on Customer Review Scores & Retention (Sharp RDD)
+# Olist E-Commerce Logistics Analytics: Causal Inference (Sharp RDD) & Power BI Dashboard
+
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![R](https://img.shields.io/badge/R-fixest%20%7C%20rdrobust%20%7C%20ggplot2-276DC3?logo=r&logoColor=white)
+![Power BI](https://img.shields.io/badge/Power%20BI-Star%20Schema%20%7C%20DAX-F2C811?logo=powerbi&logoColor=black)
+![Causal Inference](https://img.shields.io/badge/Method-Sharp%20RDD-2E8B57)
+![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)
+
+An end-to-end e-commerce analytics project on the **Olist Brazilian E-Commerce** dataset (`~100k` orders across 9 relational tables), combining:
+
+1. **Causal Inference (Python + R):** A **Sharp Regression Discontinuity Design (RDD)** estimating the causal impact of crossing the promised delivery deadline (`delay_days = 0`) on customer review scores and repeat-purchase retention.
+2. **Executive BI Reporting (Power BI):** An interactive **Power BI dashboard** (`powerbi/Olist_Sales_Logistics_Dashboard.pbix`) built on a Star Schema data model and DAX KPIs to monitor revenue, fulfillment, delivery delays, and regional logistics performance.
+
+> **Data Source:** [Brazilian E-Commerce Public Dataset by Olist (Kaggle)](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+
+---
+
+## Executive Summary
+
+| Dimension | Key Finding |
+| :--- | :--- |
+| **Sample Scope** | `96,470` delivered orders (`93,350` first-time buyers) cleanly joined across 9 relational tables with programmatic `1-to-1` assertions |
+| **Late Delivery Rate** | `6.77%` of delivered orders arrive past the promised deadline (`delay_days > 0`) |
+| **Causal Impact on Ratings** | Crossing Day 0 triggers a **10x steeper rating penalty** — an asymmetric **slope kink** of **`-0.29` to `-0.37` stars per additional day of delay** ($p < 0.001$), compared to only `~0.03` stars/day before the deadline |
+| **Causal Impact on Retention** | **Null effect** on platform-level repeat purchases (any-time or within 90 days; baseline repeat rate `3.52%`), indicating dissatisfied customers penalize sellers via ratings rather than immediately churning from the marketplace |
+| **BI Monitoring** | Interactive Power BI dashboard tracking **Total Revenue**, **Total Orders**, **AOV**, and **On-Time Delivery %** across time, product categories, and Brazilian states |
+
+---
 
 ## 1. Research Question
 
-**Does crossing the promised delivery deadline causally hurt customer review scores and future repeat purchase behavior in e-commerce?**
+**Does crossing the promised delivery deadline causally hurt customer review scores and future repeat-purchase behavior in e-commerce?**
 
-Using the **Olist Brazilian E-Commerce dataset** (96,470 delivered orders merged across 9 relational tables; 93,350 first-time orders), this project implements a **Sharp Regression Discontinuity Design (RDD)** around the promised delivery cutoff (`delay_days = 0`) to separate the causal effect of late delivery from confounding seller quality, product attributes, and seasonality.
+Across all `96,470` delivered orders, late orders score **2.02 stars lower** on average (`2.271` vs. `4.290` stars). However, naive comparisons conflate severe multi-week delays with unobserved seller quality, product attributes, and seasonal surges. Using a **Sharp RDD** around `delay_days = 0` isolates the local causal effect of missing the promised delivery window.
 
-Data Resource： https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+---
 
 ## 2. Data Engineering & Relational Schema Integrity
 
@@ -23,9 +50,7 @@ Multi-table e-commerce logs are prone to `1-to-Many` join explosions that silent
   * Tracked chronological repeat purchases via `customer_unique_id`.
   * Restricted main estimation to **first-time orders** (`is_first_order == 1`) to eliminate within-customer serial correlation, and excluded orders lacking a full 90-day post-purchase observation window (`valid_90d_window == 1`) for the 90-day retention outcome.
 
-### Descriptive Overview
-
-Across all 96,470 delivered orders, **6.77%** arrive late (`delay_days > 0`). In a naive comparison, delayed orders score **2.02 stars lower** on average (`2.271` vs. `4.290` stars). However, this raw gap conflates severe multi-week delays with unobserved seller and product differences—motivating the local Sharp RDD design. Baseline repeat purchase rates among first-time buyers (with a valid 90-day window) are low overall (**3.52%** any-time repeat; **2.30%** within 90 days for on-time orders).
+---
 
 ## 3. Empirical Strategy & Identification Validity
 
@@ -40,9 +65,11 @@ where $\mu_s$, $\lambda_c$, and $\delta_t$ denote `main_seller_id`, `product_cat
   * Order Price (`total_price`): `-1.70` (`SE = 5.43`)
   * Freight Value (`total_freight`): `+0.41` (`SE = 0.66`)
   * Product Weight (`product_weight_g`): `+55.73g` (`SE = 103.40`)
-  * *(Note: Because `total_price` displays a slight post-cutoff slope of `+3.05*` (`SE = 1.30`), Section 5 explicitly verifies stability when adding all three covariates directly as regression controls.)*
+  * *(Because `total_price` displays a slight post-cutoff slope of `+3.05*` (`SE = 1.30`), Section 5 explicitly verifies stability when adding all three covariates directly as regression controls.)*
 
-## 4. Main Results
+---
+
+## 4. Main Causal Results
 
 ### Regression Summary (`fixest`, First-Time Buyers, Bandwidth = `[-7, 7]`)
 
@@ -56,15 +83,17 @@ where $\mu_s$, $\lambda_c$, and $\delta_t$ denote `main_seller_id`, `product_cat
 | Observations | 21,438 | 20,849 | 21,032 | 15,657 |
 | $R^2$ | 0.1955 | 0.2866 | 0.0835 | 0.0868 |
 
-*Note: Standard errors clustered by `main_seller_id` in parentheses. $^\cdot p < 0.10$, $^* p < 0.05$, $^{**} p < 0.01$, $^{***} p < 0.001$.*
+*Note: Standard errors clustered by `main_seller_id` in parentheses. $^\cdot p < 0.10$, $^* p < 0.05$, $^{**} p < 0.01$, $^{***} p < 0.001$. Full LaTeX output in [`outputs/tables/rdd_main_results.tex`](outputs/tables/rdd_main_results.tex).*
 
 ### Visual Evidence
 
+![Sharp RDD: Causal Effect of Delivery Delay on Review Score](outputs/figures/rdd_review_score_plot.png)
 
+---
 
-## 5. Robustness Checks: Bandwidth Sensitivity, Controls & Kernel Weighting
+## 5. Robustness Checks
 
-To test whether the review score effect is sensitive to bandwidth selection, pre-determined covariates, or local weighting near Day 0, we re-estimate the Full FE specification across five variants:
+To test sensitivity to bandwidth selection, pre-determined covariates, and local weighting near Day 0, we re-estimate the Full FE specification across five variants:
 
 | Specification | (1) BW `[-5, 5]` | (2) BW `[-7, 7]` (Main) | (3) BW `[-10, 10]` | (4) BW `[-7, 7]` + Ctrls | (5) Triangular Kernel `[-7, 7]` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -80,14 +109,60 @@ To test whether the review score effect is sensitive to bandwidth selection, pre
 * **Discrete Running Variable & Non-Parametric `rdrobust`:** Estimating `rdrobust` (`c = 0.5`, `h = 7`, `masspoints = "adjust"`) yields a noisy, insignificant level jump (`-0.213`, robust `p = 0.903`, 95% CI `[-0.163, 0.144]`). Combined with the shrinking jump under narrower bandwidths (`[-5, 5]`) and Triangular Kernel weighting (`-0.0141`), this indicates that the apparent intercept jump at wider windows (`[-10, 10]`) is partly driven by **post-cutoff concavity** as ratings approach the 1-star floor.
 * **Core Robust Signal (Slope Kink):** Across every bandwidth, kernel, and control specification, the **post-cutoff slope change (`is_delayed × delay_days`)** remains highly significant ($p < 0.001$), strengthening to **`-0.33` to `-0.37` stars/day** closest to the cutoff.
 
-## 6. Key Takeaways
+---
 
-1. **Strong Asymmetric Penalty & Slope Kink in Ratings:** Delivering early yields minimal marginal rating gains (~`0.03` stars/day), whereas crossing the promised delivery deadline triggers a sharp **slope kink**—increasing the marginal penalty more than tenfold to roughly **`0.32`–`0.39` stars per additional day of delay** near the cutoff.
-2. **Null Effect on Platform-Level Retention:** Delivery delays show **no statistically significant causal impact** on future platform-level repeat purchases (any-time or within 90 days). In a multi-seller marketplace like Olist, dissatisfied buyers penalize late deliveries through seller-specific ratings rather than abandoning the marketplace altogether—though the low baseline repeat rate (~`3.5%`) also limits statistical power for detecting small retention effects.
+## 6. Interactive Power BI Dashboard
 
-## 7. Repository Structure
+To operationalize these logistics insights for business stakeholders, this repository includes an interactive **Power BI Desktop** dashboard ([`powerbi/Olist_Sales_Logistics_Dashboard.pbix`](powerbi/Olist_Sales_Logistics_Dashboard.pbix)):
 
-* `olist_delivery_delay_rdd.ipynb`: End-to-end Google Colab notebook combining Python (ETL, 1-to-1 assertions, feature engineering) and R (`fixest`, `rdrobust`, `ggplot2`).
-* `rdd_main_results.tex`: Publication-ready LaTeX table of main Sharp RDD estimates exported via `fixest::etable()`.
-* `rdd_robustness_results.tex`: Publication-ready LaTeX table of bandwidth, covariate control, and triangular kernel robustness checks.
-* `rdd_review_score_plot.png`: High-resolution RDD binscatter and local linear fit plot (`[-10, 10]` days).
+* **Data Model:** Star Schema linking `olist_orders_dataset`, `olist_order_items_dataset`, `olist_customers_dataset`, and `olist_products_dataset` with a dedicated `_key Measures` table.
+* **DAX KPIs:** Tracks **Total Revenue**, **Total Orders**, **AOV**, and **On-Time Delivery %**.
+* **Interactive Exploration:** Monthly revenue trends, product category rankings, and regional state-level filtering (`customer_state`).
+
+See [`powerbi/README.md`](powerbi/README.md) for data model details and setup instructions.
+
+---
+
+## 7. Business Recommendations
+
+1. **Prioritize Multi-Day Delay Recovery Over Speeding Up On-Time Orders:** Early deliveries generate negligible rating lift (`~0.03` stars/day), whereas each additional day past the deadline destroys **`~0.32–0.39` stars/day**. Logistics spend should focus on expediting orders at risk of crossing `Day +1` rather than shaving days off already on-time shipments.
+2. **Calibrate Promised Delivery ETAs (Under-Promise, Over-Deliver):** Because customer expectations anchor sharply at `delay_days = 0`, adding a modest 1–2 day buffer to conservative regional ETA estimates (especially for high-delay states) protects seller ratings without requiring costly carrier upgrades.
+3. **Trigger Proactive CS Interventions at Day 0:** Automated notifications or small recovery vouchers triggered when a shipment crosses its estimated delivery date can mitigate the steep rating decay between `Day +1` and `Day +5`.
+
+---
+
+## 8. Repository Structure
+
+```text
+olist_delivery_delay_rdd/
+├── notebooks/
+│   └── olist_delivery_delay_rdd.ipynb     # End-to-end Python ETL + R Sharp RDD notebook
+├── outputs/
+│   ├── figures/
+│   │   └── rdd_review_score_plot.png      # High-res RDD binscatter & local linear fit plot
+│   └── tables/
+│       ├── rdd_main_results.tex           # Publication-ready main RDD LaTeX table
+│       └── rdd_robustness_results.tex     # Bandwidth, controls & kernel robustness table
+├── powerbi/
+│   ├── Olist_Sales_Logistics_Dashboard.pbix  # Interactive Power BI dashboard
+│   └── README.md                          # Data model & DAX KPI documentation
+├── requirements.txt                       # Python dependencies
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+---
+
+## 9. How to Reproduce
+
+### Causal Inference Notebook (Google Colab / Jupyter)
+1. Install Python dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. Open [`notebooks/olist_delivery_delay_rdd.ipynb`](notebooks/olist_delivery_delay_rdd.ipynb) in Google Colab (recommended, as R and `rpy2` are pre-configured) or local Jupyter with R installed.
+3. Run all cells — the notebook automatically downloads the Olist dataset via `kagglehub`, runs `1-to-1` ETL assertions, and executes the R (`fixest`, `rdrobust`, `dplyr`, `ggplot2`) regressions and plots.
+
+### Power BI Dashboard
+* Open [`powerbi/Olist_Sales_Logistics_Dashboard.pbix`](powerbi/Olist_Sales_Logistics_Dashboard.pbix) in **Power BI Desktop**.

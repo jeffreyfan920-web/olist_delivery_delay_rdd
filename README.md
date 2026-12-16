@@ -21,7 +21,7 @@ An end-to-end e-commerce analytics project on the **Olist Brazilian E-Commerce**
 | :--- | :--- |
 | **Sample Scope** | `96,470` delivered orders (`93,350` first-time buyers) cleanly joined across 9 relational tables with programmatic `1-to-1` assertions |
 | **Late Delivery Rate** | `6.77%` of delivered orders arrive past the promised deadline (`delay_days > 0`) |
-| **Causal Impact on Ratings** | Crossing Day 0 triggers a **10x steeper rating penalty** — an asymmetric **slope kink** of **`-0.29` to `-0.37` stars per additional day of delay** ($p < 0.001$), compared to only `~0.03` stars/day before the deadline |
+| **Causal Impact on Ratings** | Crossing Day 0 triggers a **10x steeper rating penalty** — an asymmetric **slope kink** of **`-0.29` to `-0.37` stars per additional day of delay** (`p < 0.001`), compared to only `~0.03` stars/day before the deadline |
 | **Causal Impact on Retention** | **Null effect** on platform-level repeat purchases (any-time or within 90 days; baseline repeat rate `3.52%`), indicating dissatisfied customers penalize sellers via ratings rather than immediately churning from the marketplace |
 | **BI Monitoring** | Interactive Power BI dashboard tracking **Total Revenue**, **Total Orders**, **AOV**, and **On-Time Delivery %** across time, product categories, and Brazilian states |
 
@@ -56,7 +56,9 @@ Multi-table e-commerce logs are prone to `1-to-Many` join explosions that silent
 
 We estimate local linear regressions within a symmetric bandwidth of `delay_days` in `[-7, 7]` around the cutoff:
 
-$$Y_{ist} = \alpha + \tau \cdot \mathbb{I}(DelayDays_i > 0) + \beta_1 DelayDays_i + \beta_2 \mathbb{I}(DelayDays_i > 0) \times DelayDays_i + \mu_s + \lambda_c + \delta_t + \varepsilon_{ist}$$
+$$
+Y_{ist} = \alpha + \tau \cdot \mathbb{I}(\text{DelayDays}_i > 0) + \beta_1 \text{DelayDays}_i + \beta_2 \mathbb{I}(\text{DelayDays}_i > 0) \times \text{DelayDays}_i + \mu_s + \lambda_c + \delta_t + \varepsilon_{ist}
+$$
 
 where $\mu_s$, $\lambda_c$, and $\delta_t$ denote `main_seller_id`, `product_category_name_english`, and `purchase_ym` fixed effects, respectively, with standard errors clustered by `main_seller_id`.
 
@@ -75,15 +77,15 @@ where $\mu_s$, $\lambda_c$, and $\delta_t$ denote `main_seller_id`, `product_cat
 
 | Dependent Variable | (1) Review Score (No FE) | (2) Review Score (Full FE) | (3) Repeat Order (Any) | (4) Repeat Order (90d) |
 | :--- | :---: | :---: | :---: | :---: |
-| **`is_delayed` (Cutoff Jump $\tau$)** | **$-0.1737^{**}$** $(0.0537)$ | **$-0.1102^{*}$** $(0.0555)$ | $0.0019$ $(0.0061)$ | $0.0035$ $(0.0065)$ |
-| **`delay_days` (Pre-cutoff Slope)** | $-0.0274^{***}$ $(0.0043)$ | $-0.0308^{***}$ $(0.0045)$ | $-0.0003$ $(0.0005)$ | $-0.0006$ $(0.0005)$ |
-| **`is_delayed × delay_days` (Slope Kink)** | **$-0.2987^{***}$** $(0.0118)$ | **$-0.2868^{***}$** $(0.0121)$ | $-0.0002$ $(0.0015)$ | $0.0007$ $(0.0015)$ |
+| **`is_delayed` (Cutoff Jump τ)** | <b>-0.1737<sup>&#42;&#42;</sup></b><br>(0.0537) | <b>-0.1102<sup>&#42;</sup></b><br>(0.0555) | 0.0019<br>(0.0061) | 0.0035<br>(0.0065) |
+| **`delay_days` (Pre-cutoff Slope)** | -0.0274<sup>&#42;&#42;&#42;</sup><br>(0.0043) | -0.0308<sup>&#42;&#42;&#42;</sup><br>(0.0045) | -0.0003<br>(0.0005) | -0.0006<br>(0.0005) |
+| **`is_delayed × delay_days` (Slope Kink)** | <b>-0.2987<sup>&#42;&#42;&#42;</sup></b><br>(0.0118) | <b>-0.2868<sup>&#42;&#42;&#42;</sup></b><br>(0.0121) | -0.0002<br>(0.0015) | 0.0007<br>(0.0015) |
 | Seller, Category & Year-Month FE | No | Yes | Yes | Yes |
 | Clustered SE (`main_seller_id`) | Yes | Yes | Yes | Yes |
 | Observations | 21,438 | 20,849 | 21,032 | 15,657 |
-| $R^2$ | 0.1955 | 0.2866 | 0.0835 | 0.0868 |
+| R² | 0.1955 | 0.2866 | 0.0835 | 0.0868 |
 
-*Note: Standard errors clustered by `main_seller_id` in parentheses. $^\cdot p < 0.10$, $^* p < 0.05$, $^{**} p < 0.01$, $^{***} p < 0.001$. Full LaTeX output in [`outputs/tables/rdd_main_results.tex`](outputs/tables/rdd_main_results.tex).*
+<sub><i>Note: Standard errors clustered by <code>main_seller_id</code> in parentheses. <sup>·</sup> p &lt; 0.10, <sup>&#42;</sup> p &lt; 0.05, <sup>&#42;&#42;</sup> p &lt; 0.01, <sup>&#42;&#42;&#42;</sup> p &lt; 0.001. Full LaTeX output in <a href="outputs/tables/rdd_main_results.tex"><code>outputs/tables/rdd_main_results.tex</code></a>.</i></sub>
 
 ### Visual Evidence
 
@@ -97,17 +99,17 @@ To test sensitivity to bandwidth selection, pre-determined covariates, and local
 
 | Specification | (1) BW `[-5, 5]` | (2) BW `[-7, 7]` (Main) | (3) BW `[-10, 10]` | (4) BW `[-7, 7]` + Ctrls | (5) Triangular Kernel `[-7, 7]` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`is_delayed` (Cutoff Jump)** | $0.0399$ $(0.0680)$ | **$-0.1102^{*}$** $(0.0555)$ | **$-0.3186^{***}$** $(0.0470)$ | $-0.1085^\cdot$ $(0.0554)$ | $-0.0141$ $(0.0596)$ |
-| **`delay_days` (Pre-cutoff Slope)** | $-0.0224^{**}$ $(0.0081)$ | $-0.0308^{***}$ $(0.0045)$ | $-0.0280^{***}$ $(0.0028)$ | $-0.0297^{***}$ $(0.0045)$ | $-0.0289^{***}$ $(0.0050)$ |
-| **`is_delayed × delay_days` (Slope Kink)** | **$-0.3733^{***}$** $(0.0223)$ | **$-0.2868^{***}$** $(0.0121)$ | **$-0.2237^{***}$** $(0.0079)$ | **$-0.2854^{***}$** $(0.0121)$ | **$-0.3289^{***}$** $(0.0147)$ |
+| **`is_delayed` (Cutoff Jump)** | 0.0399<br>(0.0680) | <b>-0.1102<sup>&#42;</sup></b><br>(0.0555) | <b>-0.3186<sup>&#42;&#42;&#42;</sup></b><br>(0.0470) | -0.1085<sup>·</sup><br>(0.0554) | -0.0141<br>(0.0596) |
+| **`delay_days` (Pre-cutoff Slope)** | -0.0224<sup>&#42;&#42;</sup><br>(0.0081) | -0.0308<sup>&#42;&#42;&#42;</sup><br>(0.0045) | -0.0280<sup>&#42;&#42;&#42;</sup><br>(0.0028) | -0.0297<sup>&#42;&#42;&#42;</sup><br>(0.0045) | -0.0289<sup>&#42;&#42;&#42;</sup><br>(0.0050) |
+| **`is_delayed × delay_days` (Slope Kink)** | <b>-0.3733<sup>&#42;&#42;&#42;</sup></b><br>(0.0223) | <b>-0.2868<sup>&#42;&#42;&#42;</sup></b><br>(0.0121) | <b>-0.2237<sup>&#42;&#42;&#42;</sup></b><br>(0.0079) | <b>-0.2854<sup>&#42;&#42;&#42;</sup></b><br>(0.0121) | <b>-0.3289<sup>&#42;&#42;&#42;</sup></b><br>(0.0147) |
 | Pre-determined Controls | No | No | No | Yes | No |
 | Seller, Category & Year-Month FE | Yes | Yes | Yes | Yes | Yes |
 | Observations | 11,868 | 20,849 | 35,220 | 20,847 | 20,849 |
-| $R^2$ | 0.2737 | 0.2866 | 0.2694 | 0.2913 | 0.2629 |
+| R² | 0.2737 | 0.2866 | 0.2694 | 0.2913 | 0.2629 |
 
 * **Controls Stability:** Adding `total_price`, `total_freight`, and `product_weight_g` leaves both the jump (`-0.1085` vs. `-0.1102`) and slope kink (`-0.2854***` vs. `-0.2868***`) virtually unchanged.
 * **Discrete Running Variable & Non-Parametric `rdrobust`:** Estimating `rdrobust` (`c = 0.5`, `h = 7`, `masspoints = "adjust"`) yields a noisy, insignificant level jump (`-0.213`, robust `p = 0.903`, 95% CI `[-0.163, 0.144]`). Combined with the shrinking jump under narrower bandwidths (`[-5, 5]`) and Triangular Kernel weighting (`-0.0141`), this indicates that the apparent intercept jump at wider windows (`[-10, 10]`) is partly driven by **post-cutoff concavity** as ratings approach the 1-star floor.
-* **Core Robust Signal (Slope Kink):** Across every bandwidth, kernel, and control specification, the **post-cutoff slope change (`is_delayed × delay_days`)** remains highly significant ($p < 0.001$), strengthening to **`-0.33` to `-0.37` stars/day** closest to the cutoff.
+* **Core Robust Signal (Slope Kink):** Across every bandwidth, kernel, and control specification, the **post-cutoff slope change (`is_delayed × delay_days`)** remains highly significant (`p < 0.001`), strengthening to **`-0.33` to `-0.37` stars/day** closest to the cutoff.
 
 ---
 

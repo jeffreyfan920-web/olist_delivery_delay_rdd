@@ -1,16 +1,20 @@
-# Olist E-Commerce Logistics Analytics: Causal Inference (Sharp RDD) & Power BI Dashboard
+# Olist E-Commerce Logistics Analytics: Causal Inference (Sharp RDD), SQL & BI Dashboards
 
+![SQL](https://img.shields.io/badge/SQL-DuckDB%20%7C%20CTEs%20%26%20Window%20Functions-336791?logo=postgresql&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![R](https://img.shields.io/badge/R-fixest%20%7C%20rdrobust%20%7C%20ggplot2-276DC3?logo=r&logoColor=white)
+![Tableau](https://img.shields.io/badge/Tableau-Live%20Interactive%20Dashboard-E97627?logo=tableau&logoColor=white)
 ![Power BI](https://img.shields.io/badge/Power%20BI-Star%20Schema%20%7C%20DAX-F2C811?logo=powerbi&logoColor=black)
 ![Causal Inference](https://img.shields.io/badge/Method-Sharp%20RDD-2E8B57)
 ![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-An end-to-end e-commerce analytics project on the **Olist Brazilian E-Commerce** dataset (`~100k` orders across 9 relational tables), combining:
+An end-to-end commercial analytics project on the **Olist Brazilian E-Commerce** dataset (`96,470` delivered orders across 9 relational tables), combining:
 
-1. **Causal Inference (Python + R):** A **Sharp Regression Discontinuity Design (RDD)** estimating the causal impact of crossing the promised delivery deadline (`delay_days = 0`) on customer review scores and repeat-purchase retention.
-2. **Executive BI Reporting (Power BI):** An interactive **Power BI dashboard** (`powerbi/Olist_Sales_Logistics_Dashboard.pbix`) built on a Star Schema data model and DAX KPIs to monitor revenue, fulfillment, delivery delays, and regional logistics performance.
+1. **SQL Analytics Layer (DuckDB / ANSI SQL):** Strict `1-to-1` relational ETL, 90-day right-censored customer cohort retention (`ROW_NUMBER`, `LEAD`), and state/category commercial delay sizing (`sql/`).
+2. **Causal Inference (Python + R):** A **Sharp Regression Discontinuity Design (RDD)** estimating the causal impact of crossing the promised delivery deadline (`delay_days = 0`) on customer review scores and repeat-purchase retention.
+3. **Interactive BI Reporting (Tableau Public + Power BI):** A **[Live Interactive Tableau Public Dashboard](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1)** for immediate executive exploration, alongside a **Power BI** Star Schema model (`powerbi/Olist_Sales_Logistics_Dashboard.pbix`).
 
+> **Live Dashboard:** [Open Interactive Tableau Public Dashboard](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1)  
 > **Data Source:** [Brazilian E-Commerce Public Dataset by Olist (Kaggle)](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 
 ---
@@ -23,7 +27,8 @@ An end-to-end e-commerce analytics project on the **Olist Brazilian E-Commerce**
 | **Late Delivery Rate** | `6.77%` of delivered orders arrive past the promised deadline (`delay_days > 0`) |
 | **Causal Impact on Ratings** | Crossing Day 0 triggers a **10x steeper rating penalty** — an asymmetric **slope kink** of **`-0.29` to `-0.37` stars per additional day of delay** (`p < 0.001`), compared to only `~0.03` stars/day before the deadline |
 | **Causal Impact on Retention** | **Null effect** on platform-level repeat purchases (any-time or within 90 days; baseline repeat rate `3.52%`), indicating dissatisfied customers penalize sellers via ratings rather than immediately churning from the marketplace |
-| **BI Monitoring** | Interactive Power BI dashboard tracking **Total Revenue**, **Total Orders**, **AOV**, and **On-Time Delivery %** across time, product categories, and Brazilian states |
+| **Commercial Sizing (SQL)** | **SP + RJ** drive **50.7%** of all platform delays (`3,315 / 6,534` orders; **R$ 484.8K** delayed GMV). **RJ** alone has a **12.11%** late rate (nearly 3x SP) with **62.9%** of late orders receiving 1-star reviews. A **`+2` day ETA buffer** would eliminate **21.0%** of all late orders (**R$ 186.4K** GMV) |
+| **BI Monitoring** | **[Live Tableau Public Dashboard](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1)** & Power BI Star Schema tracking **Total Revenue (R$ 13.2M)**, **Delivered Orders (96,470)**, **AOV (R$ 137)**, and **Late Delivery % (6.77%)** |
 
 ---
 
@@ -113,40 +118,66 @@ To test sensitivity to bandwidth selection, pre-determined covariates, and local
 
 ---
 
-## 6. Interactive Power BI Dashboard
+## 6. Interactive BI Dashboards & SQL Commercial Sizing
 
-To operationalize these logistics insights for business stakeholders, this repository includes an interactive **Power BI Desktop** dashboard ([`powerbi/Olist_Sales_Logistics_Dashboard.pbix`](powerbi/Olist_Sales_Logistics_Dashboard.pbix)):
+### Live Tableau Public Dashboard
+Explore the interactive executive dashboard directly in your browser (click any state bar in *Top 10 States by Delayed Orders* to cross-filter KPIs, monthly trends, and review score impact):
 
-* **Data Model:** Star Schema linking `olist_orders_dataset`, `olist_order_items_dataset`, `olist_customers_dataset`, and `olist_products_dataset` with a dedicated `_key Measures` table.
-* **DAX KPIs:** Tracks **Total Revenue**, **Total Orders**, **AOV**, and **On-Time Delivery %**.
-* **Interactive Exploration:** Monthly revenue trends, product category rankings, and regional state-level filtering (`customer_state`).
+👉 **[Open Live Dashboard on Tableau Public](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1)**
 
-See [`powerbi/README.md`](powerbi/README.md) for data model details and setup instructions.
+[![Olist E-Commerce Sales & Delivery Delay Tableau Dashboard](outputs/figures/tableau_dashboard.png)](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1)
+
+### SQL Commercial Sizing (`sql/03_delay_commercial_sizing.sql`)
+To translate the causal RDD estimates into prioritized operational targets, the DuckDB SQL layer (`sql/`) replicates the 1-to-1 ETL, builds 90-day right-censored retention cohorts, and quantifies commercial exposure across states and delay windows:
+
+| Commercial Lever | Quantified Finding (All 96,470 Delivered Orders) |
+| :--- | :--- |
+| **Regional Bottleneck (Pareto)** | **SP + RJ** account for **50.7%** of all late orders (`3,315 / 6,534`) and **R$ 484.8K** of delayed GMV. **RJ** is the top pain point: **12.11%** late rate, **13.5** avg delay days when late, and **62.9%** 1-star rate on delayed orders |
+| **1-Star Review Escalation** | 1-star review rate jumps from **9.4%** on Day 0 to **26.1%** (1–3d late), **58.0%** (4–7d late), and **68.7%** (8+d late) |
+| **ETA Buffer Sizing** | Out of `6,534` delayed orders (**R$ 985.9K** GMV), a **`+1` day** buffer covers **12.6%** (`825` orders / **R$ 115.3K** GMV) and a **`+2` day** buffer covers **21.0%** (`1,370` orders / **R$ 186.4K** GMV) |
+
+### Power BI Desktop Model
+A companion **Power BI Desktop** workbook ([`powerbi/Olist_Sales_Logistics_Dashboard.pbix`](powerbi/Olist_Sales_Logistics_Dashboard.pbix)) is also included with a Star Schema semantic model and DAX measures (`Total Revenue`, `Total Orders`, `AOV`, `On-Time Delivery %`). See [`powerbi/README.md`](powerbi/README.md) for data model details.
 
 ---
 
 ## 7. Business Recommendations
 
-1. **Prioritize Multi-Day Delay Recovery Over Speeding Up On-Time Orders:** Early deliveries generate negligible rating lift (`~0.03` stars/day), whereas each additional day past the deadline destroys **`~0.32–0.39` stars/day**. Logistics spend should focus on expediting orders at risk of crossing `Day +1` rather than shaving days off already on-time shipments.
-2. **Calibrate Promised Delivery ETAs (Under-Promise, Over-Deliver):** Because customer expectations anchor sharply at `delay_days = 0`, adding a modest 1–2 day buffer to conservative regional ETA estimates (especially for high-delay states) protects seller ratings without requiring costly carrier upgrades.
-3. **Trigger Proactive CS Interventions at Day 0:** Automated notifications or small recovery vouchers triggered when a shipment crosses its estimated delivery date can mitigate the steep rating decay between `Day +1` and `Day +5`.
+1. **Focus Regional Logistics Recovery on RJ & SP First (50.7% of All Delays):** Rather than blanket carrier upgrades, prioritizing Rio de Janeiro (**12.11%** late rate, **62.9%** 1-star rate when late) and São Paulo (**27.9%** of all late volume) addresses over half of platform delay exposure (**R$ 484.8K** GMV).
+2. **Calibrate Promised Delivery ETAs (+1 to +2 Day Buffer in High-Risk Lanes):** Because customer expectations anchor sharply at `delay_days = 0` while early delivery adds negligible lift (`~0.03` stars/day), adding a targeted 1–2 day ETA buffer could prevent **12.6%–21.0%** of late-delivery breaches (**R$ 115K–186K** GMV) without carrier capex—subject to A/B testing checkout conversion elasticity.
+3. **Trigger Proactive CS Interventions at Day 0:** **42.4%** of delayed orders arrive within `Day +1` to `Day +5`, right inside the steepest rating collapse window (`-0.29` to `-0.37` stars/day). Automated delay alerts and small recovery vouchers at `Day 0` can intercept 1-star review escalation before `Day +4` (where 1-star probability hits **58.0%**).
 
 ---
 
-## 8. Repository Structure
+## 8. Limitations
+
+* **Historical & Single-Market Scope:** Data covers Brazilian e-commerce orders from 2016–2018; consumer tolerance for delivery delays and baseline repeat rates may differ in modern high-frequency marketplaces.
+* **Retention Power Constraint:** Because Olist's baseline 90-day repeat-purchase rate is low (`~2.3%`, any-time `3.52%`), the null RDD retention result rules out large immediate churn effects but cannot rule out subtle long-term LTV effects.
+* **ETA Conversion Trade-Off:** Extending promised delivery windows reduces late-delivery breaches, but overly conservative ETAs can reduce checkout conversion; any buffer rollout requires a controlled A/B test measuring net GMV impact.
+
+---
+
+## 9. Repository Structure
 
 ```text
 olist_delivery_delay_rdd/
 ├── notebooks/
 │   └── olist_delivery_delay_rdd.ipynb     # End-to-end Python ETL + R Sharp RDD notebook
+├── sql/
+│   ├── 00_load_views_duckdb.sql           # DuckDB CSV view loader
+│   ├── 01_order_master_etl.sql            # Strict 1-to-1 relational ETL & grain audit
+│   ├── 02_cohort_retention.sql            # Window-function 90d retention & monthly cohorts
+│   ├── 03_delay_commercial_sizing.sql     # State Pareto, category risk & ETA buffer sizing
+│   └── README.md                          # SQL documentation & DuckDB run guide
 ├── outputs/
 │   ├── figures/
-│   │   └── rdd_review_score_plot.png      # High-res RDD binscatter & local linear fit plot
+│   │   ├── rdd_review_score_plot.png      # High-res RDD binscatter & local linear fit plot
+│   │   └── tableau_dashboard.png          # Live Tableau Public dashboard preview
 │   └── tables/
 │       ├── rdd_main_results.tex           # Publication-ready main RDD LaTeX table
 │       └── rdd_robustness_results.tex     # Bandwidth, controls & kernel robustness table
 ├── powerbi/
-│   ├── Olist_Sales_Logistics_Dashboard.pbix  # Interactive Power BI dashboard
+│   ├── Olist_Sales_Logistics_Dashboard.pbix  # Companion Power BI Star Schema workbook
 │   └── README.md                          # Data model & DAX KPI documentation
 ├── requirements.txt                       # Python dependencies
 ├── .gitignore
@@ -156,7 +187,7 @@ olist_delivery_delay_rdd/
 
 ---
 
-## 9. How to Reproduce
+## 10. How to Reproduce
 
 ### Causal Inference Notebook (Google Colab / Jupyter)
 1. Install Python dependencies:
@@ -166,5 +197,9 @@ olist_delivery_delay_rdd/
 2. Open [`notebooks/olist_delivery_delay_rdd.ipynb`](notebooks/olist_delivery_delay_rdd.ipynb) in Google Colab (recommended, as R and `rpy2` are pre-configured) or local Jupyter with R installed.
 3. Run all cells — the notebook automatically downloads the Olist dataset via `kagglehub`, runs `1-to-1` ETL assertions, and executes the R (`fixest`, `rdrobust`, `dplyr`, `ggplot2`) regressions and plots.
 
-### Power BI Dashboard
-* Open [`powerbi/Olist_Sales_Logistics_Dashboard.pbix`](powerbi/Olist_Sales_Logistics_Dashboard.pbix) in **Power BI Desktop**.
+### SQL Analytics Layer (DuckDB)
+See [`sql/README.md`](sql/README.md) to run `00`–`03` directly on the Olist CSVs via DuckDB CLI or Python (`duckdb` + `kagglehub`).
+
+### Interactive Dashboards
+* **Tableau Public (Recommended):** View live in any browser at [Tableau Public](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1).
+* **Power BI Desktop:** Open [`powerbi/Olist_Sales_Logistics_Dashboard.pbix`](powerbi/Olist_Sales_Logistics_Dashboard.pbix) on Windows.

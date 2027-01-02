@@ -1,42 +1,36 @@
-# Olist SQL Analytics Layer (DuckDB / ANSI SQL)
+# Olist SQL Analytics Layer (PostgreSQL)
 
-This folder implements the relational ETL, customer retention cohort logic, and commercial delay-sizing queries in **SQL** (tested in **DuckDB**), mirroring and extending the Python ETL in [`notebooks/olist_delivery_delay_rdd.ipynb`](../notebooks/olist_delivery_delay_rdd.ipynb).
+This folder implements the relational schema, strict `1-to-1` ETL, customer retention cohort logic, and commercial delay-sizing queries in **PostgreSQL (14+)**, mirroring and extending the Python ETL in [`notebooks/olist_delivery_delay_rdd.ipynb`](../notebooks/olist_delivery_delay_rdd.ipynb).
 
 ## Scripts
 
-| Script | Purpose | Key SQL Patterns |
+| Script | Purpose | Key PostgreSQL Patterns |
 | :--- | :--- | :--- |
-| [`00_load_views_duckdb.sql`](00_load_views_duckdb.sql) | Registers the 7 raw Olist Kaggle CSVs as DuckDB views | `read_csv_auto`, DuckDB session variables |
-| [`01_order_master_etl.sql`](01_order_master_etl.sql) | Enforces strict `1-to-1` order-level granularity across 7 tables + runs a grain integrity audit | Multi-CTE pipeline, `ROW_NUMBER()` deduplication & primary-item selection, `DATE_TRUNC` / `DATE_DIFF` |
-| [`02_cohort_retention.sql`](02_cohort_retention.sql) | Builds customer-level repeat-purchase flags with 90-day right-censoring adjustment + delay-bucket & monthly cohort summaries | `ROW_NUMBER()`, `LEAD()`, `MAX() OVER ()`, cohort aggregation |
-| [`03_delay_commercial_sizing.sql`](03_delay_commercial_sizing.sql) | Quantifies state-level Pareto delay concentration, category GMV exposure, and `+1` / `+2` day ETA buffer impact | Window-function Pareto cumulative share, conditional aggregation, commercial sizing |
+| [`00_create_schema_postgres.sql`](00_create_schema_postgres.sql) | Defines staging DDL tables (`PRIMARY KEY`, `NUMERIC`, `TIMESTAMP`) for the 7 Olist CSVs | DDL schema design, explicit data types |
+| [`01_order_master_etl.sql`](01_order_master_etl.sql) | Enforces strict `1-to-1` order-level granularity across 7 tables + runs a grain integrity audit | Multi-CTE pipeline, `ROW_NUMBER()` deduplication & primary-item selection, `DATE_TRUNC` date arithmetic, `TO_CHAR` |
+| [`02_cohort_retention.sql`](02_cohort_retention.sql) | Builds customer-level repeat-purchase flags with 90-day right-censoring adjustment + delay-bucket & monthly cohort summaries | `ROW_NUMBER()`, `LEAD()`, `EXTRACT(EPOCH FROM ...)`, `INTERVAL '90 days'`, `MAX() OVER ()` |
+| [`03_delay_commercial_sizing.sql`](03_delay_commercial_sizing.sql) | Quantifies state-level Pareto delay concentration, category GMV exposure, and `+1` / `+2` day ETA buffer impact | Window-function Pareto cumulative share, conditional aggregation, `::NUMERIC` rounding |
 
-## How to Run (DuckDB CLI or Python)
+## How to Run (PostgreSQL / `psql`)
 
-### Option A: DuckDB CLI
-```bash
-duckdb olist.duckdb \
-  -c "SET VARIABLE data_dir = '/path/to/olist_csv_folder';" \
-  -c ".read sql/00_load_views_duckdb.sql" \
-  -c ".read sql/01_order_master_etl.sql" \
-  -c ".read sql/02_cohort_retention.sql" \
-  -c ".read sql/03_delay_commercial_sizing.sql"
-```
-
-### Option B: Python + `duckdb` + `kagglehub`
-```python
-import duckdb, kagglehub
-
-data_dir = kagglehub.dataset_download("olistbr/brazilian-ecommerce")
-con = duckdb.connect()
-con.execute(f"SET VARIABLE data_dir = '{data_dir}';")
-
-for script in [
-    "sql/00_load_views_duckdb.sql",
-    "sql/01_order_master_etl.sql",
-    "sql/02_cohort_retention.sql",
-    "sql/03_delay_commercial_sizing.sql",
-]:
-    with open(script) as f:
-        con.execute(f.read())
-```
+1. Create a database and staging tables:
+   ```bash
+   createdb olist
+   psql -d olist -f sql/00_create_schema_postgres.sql
+   ```
+2. Load the Olist Kaggle CSVs via `\copy` inside `psql` (replace `/path/to/olist` with your CSV directory):
+   ```sql
+   \copy olist_orders FROM '/path/to/olist/olist_orders_dataset.csv' CSV HEADER;
+   \copy olist_customers FROM '/path/to/olist/olist_customers_dataset.csv' CSV HEADER;
+   \copy olist_order_items FROM '/path/to/olist/olist_order_items_dataset.csv' CSV HEADER;
+   \copy olist_order_payments FROM '/path/to/olist/olist_order_payments_dataset.csv' CSV HEADER;
+   \copy olist_order_reviews FROM '/path/to/olist/olist_order_reviews_dataset.csv' CSV HEADER;
+   \copy olist_products FROM '/path/to/olist/olist_products_dataset.csv' CSV HEADER;
+   \copy product_category_name_translation FROM '/path/to/olist/product_category_name_translation.csv' CSV HEADER;
+   ```
+3. Run the analytical pipeline:
+   ```bash
+   psql -d olist -f sql/01_order_master_etl.sql
+   psql -d olist -f sql/02_cohort_retention.sql
+   psql -d olist -f sql/03_delay_commercial_sizing.sql
+   ```

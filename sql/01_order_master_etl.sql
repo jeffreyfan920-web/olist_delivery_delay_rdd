@@ -3,20 +3,22 @@
 -- Purpose: Build a strict 1-to-1 order-level master table across 7 Olist
 --          relational tables, preventing 1-to-Many join explosions from
 --          payments, order items, and duplicate order reviews.
--- Dialect: DuckDB SQL (ANSI-compatible CTEs & Window Functions)
+-- Dialect: PostgreSQL (14+)
 -- Mirrors: notebooks/olist_delivery_delay_rdd.ipynb (Sections 1-3)
 -- ============================================================================
 
-CREATE OR REPLACE TABLE order_master AS
+DROP TABLE IF EXISTS order_master;
+
+CREATE TABLE order_master AS
 WITH orders_clean AS (
     -- Base table: delivered orders with valid actual & estimated delivery timestamps
     SELECT
         order_id,
         customer_id,
         order_status,
-        CAST(order_purchase_timestamp AS TIMESTAMP)      AS order_purchase_ts,
-        CAST(order_delivered_customer_date AS TIMESTAMP) AS order_delivered_ts,
-        CAST(order_estimated_delivery_date AS TIMESTAMP) AS order_estimated_ts
+        order_purchase_timestamp::TIMESTAMP      AS order_purchase_ts,
+        order_delivered_customer_date::TIMESTAMP AS order_delivered_ts,
+        order_estimated_delivery_date::TIMESTAMP AS order_estimated_ts
     FROM olist_orders
     WHERE order_status = 'delivered'
       AND order_delivered_customer_date IS NOT NULL
@@ -69,10 +71,10 @@ reviews_ranked AS (
     SELECT
         order_id,
         review_score,
-        CAST(review_creation_date AS TIMESTAMP) AS review_creation_ts,
+        review_creation_date::TIMESTAMP AS review_creation_ts,
         ROW_NUMBER() OVER (
             PARTITION BY order_id
-            ORDER BY CAST(review_creation_date AS TIMESTAMP) DESC, review_id DESC
+            ORDER BY review_creation_date::TIMESTAMP DESC, review_id DESC
         ) AS review_rank
     FROM olist_order_reviews
 ),
@@ -94,21 +96,14 @@ SELECT
     c.customer_state,
     o.order_status,
     o.order_purchase_ts,
-    STRFTIME(o.order_purchase_ts, '%Y-%m') AS purchase_ym,
+    TO_CHAR(o.order_purchase_ts, 'YYYY-MM') AS purchase_ym,
     o.order_delivered_ts,
     o.order_estimated_ts,
     -- Date-level truncation so afternoon arrivals on Day 0 count as on-time (delay_days = 0)
-    DATE_DIFF(
-        'day',
-        DATE_TRUNC('day', o.order_estimated_ts),
-        DATE_TRUNC('day', o.order_delivered_ts)
-    ) AS delay_days,
+    (DATE_TRUNC('day', o.order_delivered_ts)::DATE - DATE_TRUNC('day', o.order_estimated_ts)::DATE) AS delay_days,
     CASE
-        WHEN DATE_DIFF(
-            'day',
-            DATE_TRUNC('day', o.order_estimated_ts),
-            DATE_TRUNC('day', o.order_delivered_ts)
-        ) > 0 THEN 1
+        WHEN (DATE_TRUNC('day', o.order_delivered_ts)::DATE - DATE_TRUNC('day', o.order_estimated_ts)::DATE) > 0
+        THEN 1
         ELSE 0
     END AS is_delayed,
     p.total_payment,

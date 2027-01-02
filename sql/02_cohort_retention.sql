@@ -3,11 +3,14 @@
 -- Purpose: Build customer-level repeat-purchase flags with 90-day right-
 --          censoring adjustment, then summarize retention & review scores
 --          by delay bucket and monthly acquisition cohort.
+-- Dialect: PostgreSQL (14+)
 -- Requires: order_master table created by 01_order_master_etl.sql
 -- ============================================================================
 
 -- 1. Build chronological customer order panel with window functions
-CREATE OR REPLACE TABLE customer_order_panel AS
+DROP TABLE IF EXISTS customer_order_panel;
+
+CREATE TABLE customer_order_panel AS
 WITH sequenced AS (
     SELECT
         *,
@@ -29,12 +32,12 @@ with_metrics AS (
         CASE WHEN order_seq = 1 THEN 1 ELSE 0 END AS is_first_order,
         CASE
             WHEN next_purchase_ts IS NOT NULL
-            THEN (EPOCH(next_purchase_ts) - EPOCH(order_purchase_ts)) / 86400.0
+            THEN EXTRACT(EPOCH FROM (next_purchase_ts - order_purchase_ts)) / 86400.0
             ELSE NULL
         END AS days_to_next_order,
         CASE WHEN next_purchase_ts IS NOT NULL THEN 1 ELSE 0 END AS has_repeat_order,
         CASE
-            WHEN order_purchase_ts <= (dataset_max_purchase_ts - INTERVAL 90 DAY) THEN 1
+            WHEN order_purchase_ts <= (dataset_max_purchase_ts - INTERVAL '90 days') THEN 1
             ELSE 0
         END AS valid_90d_window
     FROM sequenced
@@ -70,12 +73,12 @@ WITH bucketed AS (
 
 SELECT
     delay_bucket,
-    COUNT(*)                                                                  AS first_orders,
-    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 2)                        AS order_share_pct,
-    ROUND(AVG(review_score), 3)                                               AS avg_review_score,
-    ROUND(100.0 * AVG(CASE WHEN review_score = 1 THEN 1.0 ELSE 0.0 END), 2)   AS one_star_rate_pct,
-    ROUND(100.0 * AVG(has_repeat_order), 2)                                   AS repeat_any_pct,
-    ROUND(100.0 * AVG(repeat_90d), 2)                                         AS repeat_90d_pct
+    COUNT(*)                                                                             AS first_orders,
+    ROUND((100.0 * COUNT(*) / SUM(COUNT(*)) OVER ())::NUMERIC, 2)                        AS order_share_pct,
+    ROUND(AVG(review_score)::NUMERIC, 3)                                                 AS avg_review_score,
+    ROUND((100.0 * AVG(CASE WHEN review_score = 1 THEN 1.0 ELSE 0.0 END))::NUMERIC, 2)   AS one_star_rate_pct,
+    ROUND((100.0 * AVG(has_repeat_order))::NUMERIC, 2)                                   AS repeat_any_pct,
+    ROUND((100.0 * AVG(repeat_90d))::NUMERIC, 2)                                         AS repeat_90d_pct
 FROM bucketed
 GROUP BY delay_bucket
 ORDER BY delay_bucket;
@@ -85,12 +88,12 @@ ORDER BY delay_bucket;
 -- 3. Monthly Acquisition Cohort Summary (First-Time Buyers, Valid 90d Window)
 -- ============================================================================
 SELECT
-    purchase_ym                                                               AS cohort_month,
-    COUNT(*)                                                                  AS new_customers,
-    ROUND(100.0 * AVG(is_delayed), 2)                                         AS late_delivery_rate_pct,
-    ROUND(AVG(review_score), 3)                                               AS avg_review_score,
-    ROUND(100.0 * AVG(repeat_90d), 2)                                         AS repeat_90d_pct,
-    ROUND(SUM(total_price), 2)                                                AS cohort_first_order_gmv
+    purchase_ym                                            AS cohort_month,
+    COUNT(*)                                               AS new_customers,
+    ROUND((100.0 * AVG(is_delayed))::NUMERIC, 2)           AS late_delivery_rate_pct,
+    ROUND(AVG(review_score)::NUMERIC, 3)                   AS avg_review_score,
+    ROUND((100.0 * AVG(repeat_90d))::NUMERIC, 2)           AS repeat_90d_pct,
+    ROUND(SUM(total_price)::NUMERIC, 2)                    AS cohort_first_order_gmv
 FROM customer_order_panel
 WHERE is_first_order = 1
   AND valid_90d_window = 1

@@ -1,6 +1,6 @@
 # Olist E-Commerce Logistics Analytics: Causal Inference (Sharp RDD), SQL & BI Dashboards
 
-![SQL](https://img.shields.io/badge/SQL-DuckDB%20%7C%20CTEs%20%26%20Window%20Functions-336791?logo=postgresql&logoColor=white)
+![SQL](https://img.shields.io/badge/SQL-PostgreSQL%20%7C%20CTEs%20%26%20Window%20Functions-336791?logo=postgresql&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![R](https://img.shields.io/badge/R-fixest%20%7C%20rdrobust%20%7C%20ggplot2-276DC3?logo=r&logoColor=white)
 ![Tableau](https://img.shields.io/badge/Tableau-Live%20Interactive%20Dashboard-E97627?logo=tableau&logoColor=white)
@@ -10,7 +10,7 @@
 
 An end-to-end commercial analytics project on the **Olist Brazilian E-Commerce** dataset (`96,470` delivered orders across 9 relational tables), combining:
 
-1. **SQL Analytics Layer (DuckDB / ANSI SQL):** Strict `1-to-1` relational ETL, 90-day right-censored customer cohort retention (`ROW_NUMBER`, `LEAD`), and state/category commercial delay sizing (`sql/`).
+1. **SQL Analytics Layer (PostgreSQL):** Relational DDL schema, strict `1-to-1` ETL, 90-day right-censored customer cohort retention (`ROW_NUMBER`, `LEAD`), and state/category commercial delay sizing (`sql/`).
 2. **Causal Inference (Python + R):** A **Sharp Regression Discontinuity Design (RDD)** estimating the causal impact of crossing the promised delivery deadline (`delay_days = 0`) on customer review scores and repeat-purchase retention.
 3. **Interactive BI Reporting (Tableau Public + Power BI):** A **[Live Interactive Tableau Public Dashboard](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1)** for immediate executive exploration, alongside a **Power BI** Star Schema model (`powerbi/Olist_Sales_Logistics_Dashboard.pbix`).
 
@@ -128,7 +128,7 @@ Explore the interactive executive dashboard directly in your browser (click any 
 [![Olist E-Commerce Sales & Delivery Delay Tableau Dashboard](outputs/figures/tableau_dashboard.png)](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1)
 
 ### SQL Commercial Sizing (`sql/03_delay_commercial_sizing.sql`)
-To translate the causal RDD estimates into prioritized operational targets, the DuckDB SQL layer (`sql/`) replicates the 1-to-1 ETL, builds 90-day right-censored retention cohorts, and quantifies commercial exposure across states and delay windows:
+To translate the causal RDD estimates into prioritized operational targets, the PostgreSQL analytics layer (`sql/`) replicates the 1-to-1 ETL, builds 90-day right-censored retention cohorts, and quantifies commercial exposure across states and delay windows:
 
 | Commercial Lever | Quantified Finding (All 96,470 Delivered Orders) |
 | :--- | :--- |
@@ -164,11 +164,11 @@ olist_delivery_delay_rdd/
 ├── notebooks/
 │   └── olist_delivery_delay_rdd.ipynb     # End-to-end Python ETL + R Sharp RDD notebook
 ├── sql/
-│   ├── 00_load_views_duckdb.sql           # DuckDB CSV view loader
+│   ├── 00_create_schema_postgres.sql      # PostgreSQL staging DDL for 7 Olist tables
 │   ├── 01_order_master_etl.sql            # Strict 1-to-1 relational ETL & grain audit
 │   ├── 02_cohort_retention.sql            # Window-function 90d retention & monthly cohorts
 │   ├── 03_delay_commercial_sizing.sql     # State Pareto, category risk & ETA buffer sizing
-│   └── README.md                          # SQL documentation & DuckDB run guide
+│   └── README.md                          # PostgreSQL documentation & psql run guide
 ├── outputs/
 │   ├── figures/
 │   │   ├── rdd_review_score_plot.png      # High-res RDD binscatter & local linear fit plot
@@ -197,8 +197,8 @@ olist_delivery_delay_rdd/
 2. Open [`notebooks/olist_delivery_delay_rdd.ipynb`](notebooks/olist_delivery_delay_rdd.ipynb) in Google Colab (recommended, as R and `rpy2` are pre-configured) or local Jupyter with R installed.
 3. Run all cells — the notebook automatically downloads the Olist dataset via `kagglehub`, runs `1-to-1` ETL assertions, and executes the R (`fixest`, `rdrobust`, `dplyr`, `ggplot2`) regressions and plots.
 
-### SQL Analytics Layer (DuckDB)
-See [`sql/README.md`](sql/README.md) to run `00`–`03` directly on the Olist CSVs via DuckDB CLI or Python (`duckdb` + `kagglehub`).
+### SQL Analytics Layer (PostgreSQL)
+See [`sql/README.md`](sql/README.md) to load the Olist CSVs into PostgreSQL via `psql \copy` and execute `00`–`03`.
 
 ### Interactive Dashboards
 * **Tableau Public (Recommended):** View live in any browser at [Tableau Public](https://public.tableau.com/views/Olist_Delivery_Delay_Analytics/Dashboard1).
